@@ -60,11 +60,13 @@ def render_lab_table(
     engine: LabEngine,
     ui: TerminalUI,
     *,
+    season: int | None = None,
     category: str | None = None,
     difficulty: str | None = None,
     status: str | None = None,
 ) -> None:
     labs = engine.filter_labs(
+        season=season,
         category=category,
         difficulty=difficulty,
         status=status,
@@ -136,17 +138,25 @@ def render_lab_info(engine: LabEngine, lab: Lab, ui: TerminalUI) -> None:
 
 
 def render_status(engine: LabEngine, ui: TerminalUI) -> None:
-    print(ui.rule(width=60))
+    print(ui.rule(width=64))
     print(f"  {ui.cyan('Rank:')}      {ui.green(engine.rank, bold=True)}")
     print(
         f"  {ui.cyan('Score:')}     {ui.green(str(engine.total_score), bold=True)}"
         f" / {engine.max_score}"
     )
     print(
-        f"  {ui.cyan('Progress:')}  {ui.progress_bar(engine.solved_count, len(engine.list_labs()))}"
+        f"  {ui.cyan('Overall:')}   {ui.progress_bar(engine.solved_count, len(engine.list_labs()))}"
     )
+    print()
+    for season, solved, total, score, max_pts in engine.season_summary():
+        bar = ui.progress_bar(solved, total, width=16)
+        print(
+            f"  {ui.cyan(f'Season {season}:')}  {bar}  "
+            f"{ui.dim(f'{score:>4}/{max_pts} pts')}"
+        )
+    print()
     print(f"  {ui.cyan('Lab Home:')}  {ui.dim(str(engine.home))}")
-    print(ui.rule(width=60))
+    print(ui.rule(width=64))
 
 
 def render_started_lab(lab: Lab, workspace: str, files: list[str], ui: TerminalUI) -> None:
@@ -189,7 +199,7 @@ def render_export(engine: LabEngine, ui: TerminalUI, output: str | None = None) 
 
 def print_help(ui: TerminalUI) -> None:
     commands = [
-        ("list [category]", "List labs (optionally filter: forensics, crypto, linux, networking)"),
+        ("list [s1-s4|category]", "List labs (filter by season s1–s4 or category)"),
         ("info <id>", "Preview a lab's briefing & objective without staging files"),
         ("start <id>", "Stage lab files and display the mission briefing"),
         ("hint <id>", "Reveal the next hint (-25 pts if unsolved)"),
@@ -224,7 +234,9 @@ def _handle_command(parts: list[str], engine: LabEngine, ui: TerminalUI) -> bool
         print("\033[2J\033[H", end="")
     elif cmd == "list":
         if len(args) > 1:
-            print(ui.amber("Usage: list [category]"))
+            print(ui.amber("Usage: list [s1|s2|s3|s4|category]"))
+        elif args and args[0].lower() in {"s1", "s2", "s3", "s4"}:
+            render_lab_table(engine, ui, season=int(args[0][1]))
         else:
             render_lab_table(engine, ui, category=args[0] if args else None)
     elif cmd in {"info", "show"}:

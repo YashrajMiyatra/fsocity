@@ -20,11 +20,11 @@ SALT_PREFIX = "fsociety-lab:v1"
 
 RANKS: tuple[tuple[int, str], ...] = (
     (0, "lurker"),
-    (100, "script-kiddie"),
-    (300, "analyst"),
-    (600, "operator"),
-    (1000, "mr-robot"),
-    (1450, "fsociety"),
+    (500, "script-kiddie"),
+    (1600, "analyst"),
+    (4000, "operator"),
+    (5975, "mr-robot"),
+    (8875, "fsociety"),
 )
 
 
@@ -65,12 +65,16 @@ class LabEngine:
     def filter_labs(
         self,
         *,
+        season: int | None = None,
         category: str | None = None,
         difficulty: str | None = None,
         status: str | None = None,
     ) -> list[Lab]:
-        """Return labs matching optional category, difficulty, or status filters."""
+        """Return labs matching optional season, category, difficulty, or status filters."""
         labs = self.list_labs()
+        if season is not None:
+            prefix = f"ep{season}."
+            labs = [lab for lab in labs if lab.id.startswith(prefix)]
         if category:
             cat_l = category.strip().lower()
             labs = [lab for lab in labs if lab.category.lower() == cat_l]
@@ -92,6 +96,29 @@ class LabEngine:
                     if (p := self.state.labs.get(lab.id)) is None or not p.solved
                 ]
         return labs
+
+    def season_summary(self) -> list[tuple[int, int, int, int, int]]:
+        """Return per-season stats: (season, solved, total, score, max_score)."""
+        buckets: dict[int, list[Lab]] = {}
+        for lab in self.list_labs():
+            season = int(lab.id[2])
+            buckets.setdefault(season, []).append(lab)
+        summary: list[tuple[int, int, int, int, int]] = []
+        for season in sorted(buckets):
+            labs = buckets[season]
+            solved = sum(
+                1
+                for lab in labs
+                if (p := self.state.labs.get(lab.id)) is not None and p.solved
+            )
+            score = sum(
+                p.awarded_points
+                for lab in labs
+                if (p := self.state.labs.get(lab.id)) is not None
+            )
+            max_pts = sum(lab.points for lab in labs)
+            summary.append((season, solved, len(labs), score, max_pts))
+        return summary
 
     def export_progress(self) -> dict[str, object]:
         """Return a JSON-serializable summary of the learner's progress."""

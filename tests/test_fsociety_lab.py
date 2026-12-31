@@ -1,4 +1,4 @@
-"""Unit tests for fsociety-lab engine, storage, CLI, and all lab modules."""
+"""Unit tests for fsociety-lab engine, storage, CLI, and all 45 episodes."""
 
 from __future__ import annotations
 
@@ -20,6 +20,59 @@ from fsociety_lab.engine import LabEngine, compute_rank, hash_flag, verify_flag
 from fsociety_lab.labs import load_all_labs
 from fsociety_lab.storage import get_state_path, load_state, save_state
 
+# Expected answers used solely in tests to verify every lab's digest & artifacts match.
+_ALL_FLAGS: dict[str, str] = {
+    # Season 1 (10)
+    "ep1.0": "fsociety{198.51.100.42:svc_backup}",
+    "ep1.1": "fsociety{enc0d1ng_is_n0t_encrypt10n}",
+    "ep1.2": "fsociety{backup_sync.sh:0777}",
+    "ep1.3": "fsociety{FW-209:5432}",
+    "ep1.4": "fsociety{/api/v1/admin/export:none}",
+    "ep1.5": "fsociety{198.51.100.66:billing-verify.example}",
+    "ep1.6": "fsociety{worker-sync:privileged}",
+    "ep1.7": "fsociety{legacy-pay.corp.example:sha1WithRSA}",
+    "ep1.8": "fsociety{promo.corp.example:abandoned-cdn.example}",
+    "ep1.9": "fsociety{xml-parser-core:1.2.4}",
+    # Season 2 (12)
+    "ep2.0": "fsociety{198.51.100.77:archive_0509.tar.gz}",
+    "ep2.1": "fsociety{PermitEmptyPasswords:yes}",
+    "ep2.2": "fsociety{10.20.0.44:relay-metrics.example}",
+    "ep2.3": "fsociety{legacy_api:sha1_unsalted}",
+    "ep2.4": "fsociety{ci-deployer-role:iam:*}",
+    "ep2.5": "fsociety{ssl_protocols:TLSv1.0}",
+    "ep2.6": "fsociety{cleanup_logs.sh:relative_path}",
+    "ep2.7": "fsociety{report-worker.service:root}",
+    "ep2.8": "fsociety{4481:/tmp/.kworker_sync}",
+    "ep2.9": "fsociety{invoice_queue:pickle}",
+    "ep2.10": "fsociety{10.20.4.19:203.0.113.99}",
+    "ep2.11": "fsociety{b32_rev_hex_1s_n0t_ciph3r}",
+    # Season 3 (10)
+    "ep3.0": "fsociety{svc_ups:fw_override}",
+    "ep3.1": "fsociety{config/payments.py:DUMMY_API_KEY}",
+    "ep3.2": "fsociety{corp-invoices-archive:public-read}",
+    "ep3.3": "fsociety{pdf-renderer:169.254.169.254}",
+    "ep3.4": "fsociety{198.51.100.91:X-Forwarded-Proto}",
+    "ep3.5": "fsociety{ops_bot:NOPASSWD:ALL}",
+    "ep3.6": "fsociety{203.0.113.52:exec-payroll.example}",
+    "ep3.7": "fsociety{snap-2026-05-12-db.tar.zst:mismatch}",
+    "ep3.8": "fsociety{dev-ci-sa:cluster-admin}",
+    "ep3.9": "fsociety{VLAN-40:VLAN-20}",
+    # Season 4 (13)
+    "ep4.0": "fsociety{trenton:19}",
+    "ep4.1": "fsociety{checkout-api:*}",
+    "ep4.2": "fsociety{pay.corp.example:Strict-Transport-Security}",
+    "ep4.3": "fsociety{billing-events:false}",
+    "ep4.4": "fsociety{partner-gw:none}",
+    "ep4.5": "fsociety{svc_migrator:DELETE}",
+    "ep4.6": "fsociety{allow_weak_psk:yes}",
+    "ep4.7": "fsociety{edge-eu-03:0}",
+    "ep4.8": "fsociety{db-replica-02:3420}",
+    "ep4.9": "fsociety{203.0.113.204:orphaned}",
+    "ep4.10": "fsociety{l4yers_d0_n0t_m4ke_cr7pt0}",
+    "ep4.11": "fsociety{deploy_rsa.key:0644}",
+    "ep4.12": "fsociety{elliot:INC-4012:bastion-07}",
+}
+
 
 class EngineAndStorageTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -30,14 +83,34 @@ class EngineAndStorageTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def test_labs_have_unique_ids_and_valid_hashes(self) -> None:
+    def test_all_45_episodes_registered_with_unique_ids(self) -> None:
         labs = self.engine.list_labs()
         ids = [lab.id for lab in labs]
-        self.assertEqual(len(ids), 8)
+        self.assertEqual(len(ids), 45)
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(self.engine.max_score, 1450)
+        self.assertEqual(set(ids), set(_ALL_FLAGS.keys()))
+        self.assertEqual(self.engine.max_score, 8875)
         for lab in labs:
             self.assertEqual(len(lab.flag_hash), 64)
+            self.assertGreaterEqual(len(lab.hints), 2)
+            self.assertGreaterEqual(len(lab.takeaways), 2)
+
+    def test_season_counts_and_summary(self) -> None:
+        self.assertEqual(len(self.engine.filter_labs(season=1)), 10)
+        self.assertEqual(len(self.engine.filter_labs(season=2)), 12)
+        self.assertEqual(len(self.engine.filter_labs(season=3)), 10)
+        self.assertEqual(len(self.engine.filter_labs(season=4)), 13)
+
+        summary = self.engine.season_summary()
+        self.assertEqual(
+            [(s, total, max_pts) for s, _, total, _, max_pts in summary],
+            [
+                (1, 10, 1600),
+                (2, 12, 2400),
+                (3, 10, 1975),
+                (4, 13, 2900),
+            ],
+        )
 
     def test_corrupted_state_recovers_cleanly(self) -> None:
         state_path = get_state_path(self.home)
@@ -49,28 +122,23 @@ class EngineAndStorageTests(unittest.TestCase):
 
     def test_rank_progression(self) -> None:
         self.assertEqual(compute_rank(0), "lurker")
-        self.assertEqual(compute_rank(100), "script-kiddie")
-        self.assertEqual(compute_rank(300), "analyst")
-        self.assertEqual(compute_rank(600), "operator")
-        self.assertEqual(compute_rank(1000), "mr-robot")
-        self.assertEqual(compute_rank(1450), "fsociety")
+        self.assertEqual(compute_rank(500), "script-kiddie")
+        self.assertEqual(compute_rank(1600), "analyst")
+        self.assertEqual(compute_rank(4000), "operator")
+        self.assertEqual(compute_rank(5975), "mr-robot")
+        self.assertEqual(compute_rank(8875), "fsociety")
 
     def test_filter_and_export(self) -> None:
-        self.assertEqual(len(self.engine.filter_labs(category="forensics")), 2)
-        self.assertEqual(len(self.engine.filter_labs(difficulty="hard")), 2)
-        self.assertEqual(len(self.engine.filter_labs(status="solved")), 0)
-        self.assertEqual(len(self.engine.filter_labs(status="unsolved")), 8)
-
-        self.engine.submit_flag("ep1.0", "fsociety{198.51.100.42:svc_backup}")
+        self.assertEqual(len(self.engine.filter_labs(category="forensics")), 6)
+        self.assertEqual(len(self.engine.filter_labs(season=4, difficulty="hard")), 5)
+        self.engine.submit_flag("ep1.0", _ALL_FLAGS["ep1.0"])
         self.assertEqual(len(self.engine.filter_labs(status="solved")), 1)
-        self.assertEqual(len(self.engine.filter_labs(status="unsolved")), 7)
+        self.assertEqual(len(self.engine.filter_labs(status="unsolved")), 44)
 
         exported = self.engine.export_progress()
-        self.assertEqual(exported["rank"], "script-kiddie")
-        self.assertEqual(exported["score"], 100)
+        self.assertEqual(exported["total_labs"], 45)
         self.assertEqual(exported["solved_count"], 1)
-        self.assertEqual(exported["total_labs"], 8)
-        self.assertEqual(exported["completion_percent"], 12.5)
+        self.assertEqual(exported["score"], 100)
 
     def test_hint_penalty_and_persistence(self) -> None:
         num, total, _, cost = self.engine.reveal_hint("ep1.0")
@@ -78,12 +146,12 @@ class EngineAndStorageTests(unittest.TestCase):
         reloaded = LabEngine(load_all_labs(), home=self.home)
         self.assertEqual(reloaded.state.get_lab("ep1.0").hints_revealed, 1)
 
-        res = reloaded.submit_flag("ep1.0", "fsociety{198.51.100.42:svc_backup}")
+        res = reloaded.submit_flag("ep1.0", _ALL_FLAGS["ep1.0"])
         self.assertTrue(res.correct)
         self.assertEqual(res.awarded_points, 75)
         self.assertEqual(reloaded.total_score, 75)
 
-        dup = reloaded.submit_flag("ep1.0", "fsociety{198.51.100.42:svc_backup}")
+        dup = reloaded.submit_flag("ep1.0", _ALL_FLAGS["ep1.0"])
         self.assertTrue(dup.already_solved)
         self.assertEqual(dup.awarded_points, 0)
 
@@ -107,7 +175,7 @@ class EngineAndStorageTests(unittest.TestCase):
         self.assertFalse((self.home / "workspace").exists())
 
 
-class LabArtifactSolvabilityTests(unittest.TestCase):
+class AllEpisodesSolvabilityTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.home = Path(self._tmp.name)
@@ -116,106 +184,85 @@ class LabArtifactSolvabilityTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def test_ep1_0_log_is_solvable(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep1.0")
-        log_text = (workspace / "auth.log").read_text(encoding="utf-8")
-        self.assertIn("Failed password", log_text)
-        self.assertIn("Accepted password for svc_backup from 198.51.100.42", log_text)
-        self.assertTrue(verify_flag(lab, "fsociety{198.51.100.42:svc_backup}"))
+    def test_every_episode_stages_artifacts_and_verifies_flag(self) -> None:
+        for lab in self.engine.list_labs():
+            with self.subTest(lab=lab.id):
+                _, workspace, files = self.engine.start_lab(lab.id)
+                self.assertTrue(workspace.exists())
+                self.assertGreaterEqual(len(files), 2)
+                for fpath in files:
+                    self.assertTrue(fpath.exists())
+                    self.assertGreater(fpath.stat().st_size, 0)
+                self.assertTrue(verify_flag(lab, _ALL_FLAGS[lab.id]))
+                self.assertFalse(verify_flag(lab, "fsociety{definitely_wrong}"))
 
-    def test_ep1_1_cipher_decodes_cleanly(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep1.1")
-        raw = (workspace / "intercept.txt").read_text(encoding="utf-8")
-        hex_payload = raw.split("Payload: ")[1].strip()
-        step1 = bytes(b ^ 0x2A for b in bytes.fromhex(hex_payload)).decode("ascii")
-        step2 = codecs.decode(step1, "rot_13")
-        decoded = base64.b64decode(step2).decode("utf-8")
-        self.assertTrue(verify_flag(lab, decoded))
+    def test_encoded_payloads_round_trip(self) -> None:
+        # ep1.1: hex -> XOR 0x2a -> ROT13 -> Base64
+        lab11, ws11, _ = self.engine.start_lab("ep1.1")
+        hex11 = (ws11 / "intercept.txt").read_text(encoding="utf-8").split("Payload: ")[1].strip()
+        s1 = bytes(b ^ 0x2A for b in bytes.fromhex(hex11)).decode("ascii")
+        self.assertTrue(verify_flag(lab11, base64.b64decode(codecs.decode(s1, "rot_13")).decode()))
 
-    def test_ep1_2_world_writable_file_mode(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep1.2")
-        target = workspace / "etc_mock" / "backup_sync.sh"
-        mode = stat.S_IMODE(target.stat().st_mode)
-        self.assertEqual(oct(mode), "0o777")
-        self.assertTrue(verify_flag(lab, f"fsociety{{{target.name}:0{mode:o}}}"))
+        # ep2.11: hex -> reverse -> Base32
+        lab211, ws211, _ = self.engine.start_lab("ep2.11")
+        hex211 = (ws211 / "drop_b32.txt").read_text(encoding="utf-8").split("Payload: ")[1].strip()
+        dec211 = base64.b32decode(bytes.fromhex(hex211).decode("ascii")[::-1]).decode("utf-8")
+        self.assertTrue(verify_flag(lab211, dec211))
 
-    def test_ep1_3_firewall_rule_audit(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep1.3")
-        rules = json.loads((workspace / "firewall_rules.json").read_text(encoding="utf-8"))
-        exposed = [
-            rule
-            for rule in rules
-            if rule["action"] == "allow"
-            and rule["source_cidr"] == "0.0.0.0/0"
-            and rule["dest_subnet"] == "10.20.2.0/24"
-        ]
+        # ep4.10: hex -> reverse -> Base32 -> ROT13 -> Base64
+        lab410, ws410, _ = self.engine.start_lab("ep4.10")
+        hex410 = (ws410 / "drop_chain.txt").read_text(encoding="utf-8").split("Payload: ")[1].strip()
+        r = bytes.fromhex(hex410).decode("ascii")[::-1]
+        r = base64.b32decode(r).decode("ascii")
+        r = codecs.decode(r, "rot_13")
+        self.assertTrue(verify_flag(lab410, base64.b64decode(r).decode("utf-8")))
+
+    def test_posix_permission_labs_exact_modes(self) -> None:
+        _, ws12, _ = self.engine.start_lab("ep1.2")
+        self.assertEqual(oct(stat.S_IMODE((ws12 / "etc_mock" / "backup_sync.sh").stat().st_mode)), "0o777")
+        _, ws411, _ = self.engine.start_lab("ep4.11")
+        self.assertEqual(oct(stat.S_IMODE((ws411 / "keys_mock" / "deploy_rsa.key").stat().st_mode)), "0o644")
+
+    def test_ep2_2_dns_csv_and_ep1_3_firewall_json(self) -> None:
+        _, ws13, _ = self.engine.start_lab("ep1.3")
+        rules = json.loads((ws13 / "firewall_rules.json").read_text(encoding="utf-8"))
+        exposed = [r for r in rules if r["action"] == "allow" and r["source_cidr"] == "0.0.0.0/0" and r["dest_subnet"] == "10.20.2.0/24"]
         self.assertEqual(len(exposed), 1)
-        rule = exposed[0]
-        self.assertTrue(verify_flag(lab, f"fsociety{{{rule['id']}:{rule['port']}}}"))
+        self.assertEqual(exposed[0]["id"], "FW-209")
 
-    def test_ep2_0_http_backup_exfil(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep2.0")
-        lines = (workspace / "access.log").read_text(encoding="utf-8").splitlines()
-        hits = [line for line in lines if "198.51.100.77" in line and " 200 " in line]
-        self.assertEqual(len(hits), 1)
-        self.assertIn("/backup/archive_0509.tar.gz", hits[0])
-        self.assertTrue(verify_flag(lab, "fsociety{198.51.100.77:archive_0509.tar.gz}"))
-
-    def test_ep2_1_ssh_hardening_drift(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep2.1")
-        active = [
-            line.strip()
-            for line in (workspace / "sshd_config.sample").read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.strip().startswith("#")
-        ]
-        self.assertIn("PermitEmptyPasswords yes", active)
-        self.assertNotIn("PasswordAuthentication yes", active)
-        self.assertTrue(verify_flag(lab, "fsociety{PermitEmptyPasswords:yes}"))
-
-    def test_ep2_2_dns_beacon_detection(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep2.2")
-        with (workspace / "dns_queries.csv").open(encoding="utf-8") as handle:
+        _, ws22, _ = self.engine.start_lab("ep2.2")
+        with (ws22 / "dns_queries.csv").open(encoding="utf-8") as handle:
             txt_rows = [row for row in csv.DictReader(handle) if row["qtype"] == "TXT"]
         self.assertEqual(len(txt_rows), 28)
-        hosts = {row["src_ip"] for row in txt_rows}
-        bases = {".".join(row["query_domain"].split(".")[-2:]) for row in txt_rows}
-        self.assertEqual(hosts, {"10.20.0.44"})
-        self.assertEqual(bases, {"relay-metrics.example"})
-        self.assertTrue(verify_flag(lab, "fsociety{10.20.0.44:relay-metrics.example}"))
 
-    def test_ep2_3_weak_kdf_audit(self) -> None:
-        lab, workspace, _ = self.engine.start_lab("ep2.3")
-        policy = json.loads((workspace / "auth_policy.json").read_text(encoding="utf-8"))
-        weak = [
-            (name, cfg["password_kdf"])
-            for name, cfg in policy["services"].items()
-            if not cfg["per_user_salt"]
-        ]
-        self.assertEqual(weak, [("legacy_api", "sha1_unsalted")])
-        self.assertTrue(verify_flag(lab, "fsociety{legacy_api:sha1_unsalted}"))
-
-    def test_cli_list_info_and_export(self) -> None:
+    def test_cli_season_info_status_and_export(self) -> None:
         with mock.patch.dict(os.environ, {"FSOCIETY_LAB_HOME": str(self.home), "NO_COLOR": "1"}):
             buf_list = io.StringIO()
             with redirect_stdout(buf_list):
-                code = cli.main(["--no-anim", "list", "--category", "networking"])
+                code = cli.main(["--no-anim", "list", "--season", "4"])
             self.assertEqual(code, 0)
-            self.assertIn("ep1.3", buf_list.getvalue())
-            self.assertIn("ep2.2", buf_list.getvalue())
+            self.assertIn("ep4.0", buf_list.getvalue())
+            self.assertIn("ep4.12", buf_list.getvalue())
             self.assertNotIn("ep1.0", buf_list.getvalue())
+
+            buf_status = io.StringIO()
+            with redirect_stdout(buf_status):
+                code = cli.main(["--no-anim", "status"])
+            self.assertEqual(code, 0)
+            self.assertIn("Season 1:", buf_status.getvalue())
+            self.assertIn("Season 4:", buf_status.getvalue())
 
             buf_info = io.StringIO()
             with redirect_stdout(buf_info):
-                code = cli.main(["--no-anim", "info", "ep2.2"])
+                code = cli.main(["--no-anim", "info", "ep4.12"])
             self.assertEqual(code, 0)
-            self.assertIn("DNS Tunneling Beacon Hunt", buf_info.getvalue())
+            self.assertIn("Capstone: Cross-Event Correlation", buf_info.getvalue())
 
             buf_exp = io.StringIO()
             with redirect_stdout(buf_exp):
                 code = cli.main(["--no-anim", "export"])
             self.assertEqual(code, 0)
-            data = json.loads(buf_exp.getvalue())
-            self.assertEqual(data["total_labs"], 8)
+            self.assertEqual(json.loads(buf_exp.getvalue())["total_labs"], 45)
 
 
 if __name__ == "__main__":

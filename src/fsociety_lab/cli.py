@@ -47,8 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list = sub.add_parser("list", help="List available lab episodes.")
     p_list.add_argument(
+        "--season",
+        type=int,
+        choices=[1, 2, 3, 4],
+        help="Filter by season number (1–4).",
+    )
+    p_list.add_argument(
         "--category",
-        help="Filter by category (e.g. forensics, crypto, linux, networking).",
+        help="Filter by category (forensics, crypto, linux, networking, appsec, cloud, ir).",
     )
     p_list.add_argument(
         "--difficulty",
@@ -113,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         render_lab_table(
             engine,
             ui,
+            season=args.season,
             category=args.category,
             difficulty=args.difficulty,
             status=args.status,
