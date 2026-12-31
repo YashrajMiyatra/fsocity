@@ -21,9 +21,10 @@ SALT_PREFIX = "fsociety-lab:v1"
 RANKS: tuple[tuple[int, str], ...] = (
     (0, "lurker"),
     (100, "script-kiddie"),
-    (250, "analyst"),
-    (400, "operator"),
-    (600, "fsociety"),
+    (300, "analyst"),
+    (600, "operator"),
+    (1000, "mr-robot"),
+    (1450, "fsociety"),
 )
 
 
@@ -60,6 +61,69 @@ class LabEngine:
 
     def list_labs(self) -> list[Lab]:
         return [self._labs[lab_id] for lab_id in self._order]
+
+    def filter_labs(
+        self,
+        *,
+        category: str | None = None,
+        difficulty: str | None = None,
+        status: str | None = None,
+    ) -> list[Lab]:
+        """Return labs matching optional category, difficulty, or status filters."""
+        labs = self.list_labs()
+        if category:
+            cat_l = category.strip().lower()
+            labs = [lab for lab in labs if lab.category.lower() == cat_l]
+        if difficulty:
+            diff_l = difficulty.strip().lower()
+            labs = [lab for lab in labs if lab.difficulty.lower() == diff_l]
+        if status:
+            st_l = status.strip().lower()
+            if st_l == "solved":
+                labs = [
+                    lab
+                    for lab in labs
+                    if (p := self.state.labs.get(lab.id)) is not None and p.solved
+                ]
+            elif st_l == "unsolved":
+                labs = [
+                    lab
+                    for lab in labs
+                    if (p := self.state.labs.get(lab.id)) is None or not p.solved
+                ]
+        return labs
+
+    def export_progress(self) -> dict[str, object]:
+        """Return a JSON-serializable summary of the learner's progress."""
+        labs = self.list_labs()
+        total = len(labs)
+        solved = self.solved_count
+        pct = round((solved / total) * 100, 1) if total else 0.0
+        return {
+            "rank": self.rank,
+            "score": self.total_score,
+            "max_score": self.max_score,
+            "solved_count": solved,
+            "total_labs": total,
+            "completion_percent": pct,
+            "labs": [
+                {
+                    "id": lab.id,
+                    "episode": lab.episode,
+                    "category": lab.category,
+                    "difficulty": lab.difficulty,
+                    "points": lab.points,
+                    "solved": bool(
+                        (p := self.state.labs.get(lab.id)) is not None and p.solved
+                    ),
+                    "attempts": p.attempts if p is not None else 0,
+                    "hints_revealed": p.hints_revealed if p is not None else 0,
+                    "awarded_points": p.awarded_points if p is not None else 0,
+                    "solved_at": p.solved_at if p is not None else None,
+                }
+                for lab in labs
+            ],
+        }
 
     def get_lab(self, lab_id: str) -> Lab | None:
         return self._labs.get(lab_id.strip().lower())
