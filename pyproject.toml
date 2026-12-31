@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fsociety-lab"
+version = "0.1.0"
+description = "An interactive Mr. Robot-inspired Linux & cybersecurity learning lab CLI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "YashrajMiyatra" }]
+keywords = ["cybersecurity", "ctf", "linux", "cli", "education", "mr-robot"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Education",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+dependencies = []
+
+[project.scripts]
+fsociety-lab = "fsociety_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

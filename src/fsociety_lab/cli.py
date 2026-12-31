@@ -1,0 +1,132 @@
+"""Command-line entry point for fsociety-lab."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from fsociety_lab import __version__
+from fsociety_lab.engine import LabEngine
+from fsociety_lab.labs import load_all_labs
+from fsociety_lab.shell import (
+    render_lab_table,
+    render_started_lab,
+    render_status,
+    run_shell,
+)
+from fsociety_lab.ui import TerminalUI
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="fsociety-lab",
+        description="Interactive Mr. Robot-inspired Linux & security learning lab.",
+    )
+    parser.add_argument(
+        "-v",
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Disable ANSI color output.",
+    )
+    parser.add_argument(
+        "--no-anim",
+        action="store_true",
+        help="Skip the boot typing animation.",
+    )
+
+    sub = parser.add_subparsers(dest="command")
+
+    sub.add_parser("shell", help="Launch the interactive fsociety> shell (default).")
+    sub.add_parser("list", help="List all available lab episodes.")
+    sub.add_parser("status", help="Show rank, score, and progress.")
+
+    p_start = sub.add_parser("start", help="Stage a lab workspace and show briefing.")
+    p_start.add_argument("lab_id", help="Lab identifier (e.g. ep1.0).")
+
+    p_hint = sub.add_parser("hint", help="Reveal the next hint for a lab.")
+    p_hint.add_argument("lab_id", help="Lab identifier (e.g. ep1.0).")
+
+    p_submit = sub.add_parser("submit", help="Submit a flag for verification.")
+    p_submit.add_argument("lab_id", help="Lab identifier (e.g. ep1.0).")
+    p_submit.add_argument("flag", help="Candidate flag (e.g. fsociety{...}).")
+
+    p_reset = sub.add_parser("reset", help="Reset progress and staged lab files.")
+    p_reset.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm deletion of saved progress and workspace files.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    ui = TerminalUI(
+        color=False if args.no_color else None,
+        animate=not args.no_anim,
+    )
+    engine = LabEngine(load_all_labs())
+
+    cmd = args.command or "shell"
+    if cmd == "shell":
+        return run_shell(engine, ui)
+    if cmd == "list":
+        render_lab_table(engine, ui)
+        return 0
+    if cmd == "status":
+        render_status(engine, ui)
+        return 0
+    if cmd == "start":
+        try:
+            lab, workspace, files = engine.start_lab(args.lab_id)
+        except KeyError as exc:
+            print(ui.red(str(exc).strip("'\"")), file=sys.stderr)
+            return 1
+        render_started_lab(lab, str(workspace), [str(f) for f in files], ui)
+        return 0
+    if cmd == "hint":
+        try:
+            num, total, text, cost = engine.reveal_hint(args.lab_id)
+        except KeyError as exc:
+            print(ui.red(str(exc).strip("'\"")), file=sys.stderr)
+            return 1
+        cost_note = f" (-{cost} pts)" if cost else ""
+        print(ui.badge(f"HINT {num}/{total}{cost_note}", "amber"))
+        print(f"  {text}")
+        return 0
+    if cmd == "submit":
+        try:
+            result = engine.submit_flag(args.lab_id, args.flag)
+        except KeyError as exc:
+            print(ui.red(str(exc).strip("'\"")), file=sys.stderr)
+            return 1
+        if result.correct:
+            print(ui.badge("GRANTED", "green") + " " + ui.green(result.message, bold=True))
+            if result.takeaways:
+                print(ui.cyan("\nKey takeaways:", bold=True))
+                for item in result.takeaways:
+                    print(f"  • {item}")
+            return 0
+        print(ui.badge("DENIED", "red") + " " + ui.red(result.message), file=sys.stderr)
+        return 1
+    if cmd == "reset":
+        if not args.yes:
+            print(ui.amber("Refusing to wipe state without --yes."), file=sys.stderr)
+            return 1
+        engine.reset()
+        print(ui.green("Progress and staged lab artifacts cleared."))
+        return 0
+
+    parser.print_help()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

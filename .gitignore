@@ -1,0 +1,19 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local lab state (generated when running challenges)
+.fsociety_lab/
+
+# OS / Editor files
+.DS_Store
+.vscode/
+.idea/
